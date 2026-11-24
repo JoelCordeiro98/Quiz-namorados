@@ -389,3 +389,7 @@ alter table pensamentos add column if not exists audio_ele_url text;
 alter table pensamentos add column if not exists audio_ele_dur int;
 alter table pensamentos add column if not exists audio_ela_url text;
 alter table pensamentos add column if not exists audio_ela_dur int;
+
+-- Resposta da Pergunta do Dia editável por 1h: guarda quando cada um respondeu
+alter table pergunta_respostas add column if not exists postado_ele_em timestamptz;
+alter table pergunta_respostas add column if not exists postado_ela_em timestamptz;
