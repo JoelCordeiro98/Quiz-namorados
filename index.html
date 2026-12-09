@@ -569,7 +569,24 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .av-conteudo{padding:1.2rem 1.4rem 3rem;max-width:420px;margin:0 auto}
 .av-tree-wrap{position:relative;max-width:340px;margin:0.5rem auto 0.6rem}
 .av-tree-img{width:100%;display:block;border-radius:16px}
-.av-fruta{position:absolute;width:12%;transform:translate(-50%,-50%);cursor:pointer;mix-blend-mode:screen;filter:drop-shadow(0 0 5px rgba(255,180,70,0.6));transition:transform 0.15s ease;-webkit-user-drag:none;user-select:none}
+.av-fruta{position:absolute;width:calc(12% * var(--g,1));transform:translate(-50%,-50%);cursor:pointer;mix-blend-mode:screen;filter:drop-shadow(0 0 5px rgba(255,180,70,0.6));transition:transform 0.15s ease;-webkit-user-drag:none;user-select:none}
+.av-clima{position:absolute;inset:0;overflow:hidden;border-radius:16px;pointer-events:none;z-index:2}
+.av-part{position:absolute;pointer-events:none;will-change:transform,top}
+.av-part.cai{top:-8%;animation:avCai linear infinite}
+.av-part.pisca{animation:avPisca ease-in-out infinite}
+@keyframes avCai{0%{top:-8%;opacity:0}10%{opacity:0.95}100%{top:104%;opacity:0.25;transform:translateX(var(--dx)) rotate(var(--rot))}}
+@keyframes avPisca{0%,100%{opacity:0.15;transform:scale(0.7)}50%{opacity:1;transform:scale(1.15)}}
+.av-estacao{text-align:center;font-size:0.74rem;color:rgba(255,255,255,0.6);margin:-0.2rem 0 0.6rem}
+.av-tree-img{transition:filter 0.4s ease}
+.av-fruta.av-nova{animation:avBrilho 1.5s ease-in-out infinite alternate}
+@keyframes avBrilho{from{filter:drop-shadow(0 0 4px rgba(255,200,90,0.6))}to{filter:drop-shadow(0 0 14px rgba(255,238,150,1)) brightness(1.18)}}
+.av-fruta.av-colhendo{animation:avColher 0.55s ease-in forwards;pointer-events:none}
+@keyframes avColher{0%{transform:translate(-50%,-50%) rotate(0)}15%{transform:translate(-50%,-50%) rotate(-12deg)}30%{transform:translate(-50%,-50%) rotate(10deg)}45%{transform:translate(-50%,-50%) rotate(-6deg)}100%{transform:translate(-50%,calc(-50% + 70px)) rotate(25deg) scale(0.8);opacity:0}}
+.av-fruta.av-rebrota{animation:avRebrota 0.6s ease-out}
+@keyframes avRebrota{0%{opacity:0;transform:translate(-50%,-50%) scale(0.2)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.av-folha{position:absolute;font-size:0.95rem;pointer-events:none;z-index:3;animation:avFolha 1s ease-out forwards}
+@keyframes avFolha{0%{opacity:1;transform:translate(-50%,-50%) rotate(0)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + 60px)) rotate(var(--rot))}}
+@media (prefers-reduced-motion:reduce){.av-fruta.av-nova,.av-part{animation:none}}
 .av-fruta:active{transform:translate(-50%,-50%) scale(0.82)}
 .av-frase{text-align:center;font-family:"Playfair Display",serif;font-style:italic;font-size:0.85rem;color:#e6c88a;margin-bottom:0.6rem}
 .av-dica-fruta{text-align:center;font-size:0.7rem;color:#e6c88a;margin-bottom:1.2rem}
@@ -1514,11 +1531,13 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
   </div>
   <div class="av-conteudo">
     <div class="av-tree-wrap" id="av-tree-wrap">
-      <img class="av-tree-img" src="arvore-base.jpg" alt="Nossa árvore">
+      <img class="av-tree-img" src="arvore-base.webp" alt="Nossa árvore" width="701" height="899" loading="lazy" decoding="async">
+      <div class="av-clima" id="av-clima"></div>
     </div>
     <div class="av-frase">"Nossa história floresce todo dia" ♥</div>
+    <div class="av-estacao" id="av-estacao"></div>
     <div class="av-tempo" id="av-tempo"></div>
-    <div class="av-dica-fruta" id="av-dica-fruta" style="display:none">❤️ Toque em um fruto pra colher uma lembrança</div>
+    <div class="av-dica-fruta" id="av-dica-fruta" style="display:none">❤️ Toque em um fruto pra colher uma lembrança<span id="av-novos-info" style="display:none"><br>✨ Os frutos brilhando são novidades do dia</span></div>
 
     <div class="av-secao-titulo">O que já regou essa árvore</div>
     <div class="av-stats">
@@ -1833,6 +1852,7 @@ function fazerLogout() {
   pararPollingDama();
   pararPollingXadrez();
   clearInterval(navalPollingTimer);
+  try { localStorage.removeItem("av_cache_v2"); localStorage.removeItem("av_visto"); } catch (e) {}
   midias = []; textos = []; desejos = [];
   mostrarLogin();
 }
@@ -4064,14 +4084,14 @@ function fecharVencedor() {
 }
 
 // ===== ÁRVORE DO RELACIONAMENTO =====
-// A árvore em si é uma imagem fixa (arvore-base.jpg, mandada por vocês) — ela não
+// A árvore em si é uma imagem fixa (arvore-base.webp, mandada por vocês) — ela não
 // muda de estágio. O "crescimento" aparece só na quantidade de frutos pendurados:
 // mais dias de relacionamento (DATA_INICIO_NAMORO) + mais ações no app (midias,
 // textos, desejos, indicacoes, musicas — já carregados em memória) = mais frutos.
 // Cada fruto guarda uma lembrança sorteada (foto/texto/música/filme/pensamento) e
 // ganha uma "raridade" visual: dourado (mesmo dia em anos anteriores), raro
 // (lembrança bem antiga) ou do amor (já guardada no coração), por cima da cor do
-// tipo. Os ícones de fruto vêm das imagens que vocês mandaram (fruto-*.png).
+// tipo. Os ícones de fruto vêm das imagens que vocês mandaram (fruto-*.webp).
 var AV_TEMPO_LIMIARES = [0, 30, 183, 365, 730]; // dias juntos
 var AV_TEMPO_SLOTS = [0, 2, 4, 6, 8]; // frutos "base" liberados pelo tempo
 var AV_ATIVIDADE_LIMIARES = [5, 15, 30, 60]; // momentos guardados no app
@@ -4087,15 +4107,15 @@ var AV_FRUTA_PONTOS = [
 ];
 
 var AV_FRUTO_IMG = {
-  foto: "fruto-foto.png",
-  texto: "fruto-texto.png",
-  musica: "fruto-musica.png",
-  filme: "fruto-filme.png",
-  pensamento: "fruto-especial.png",
-  pergunta: "fruto-especial.png",
-  raro: "fruto-raro.png",
-  dourado: "fruto-dourado.png",
-  amor: "fruto-amor.png"
+  foto: "fruto-foto.webp",
+  texto: "fruto-texto.webp",
+  musica: "fruto-musica.webp",
+  filme: "fruto-filme.webp",
+  pensamento: "fruto-especial.webp",
+  pergunta: "fruto-especial.webp",
+  raro: "fruto-raro.webp",
+  dourado: "fruto-dourado.webp",
+  amor: "fruto-amor.webp"
 };
 
 var avFrutaPool = [];   // os frutos visíveis agora na árvore (um por ponto)
@@ -4216,6 +4236,116 @@ function avMontarPoolFrutas(pensamentosHist, perguntasHist) {
   return pool;
 }
 
+// ----- Cache local: o histórico (pensamentos/perguntas de dias passados) não muda durante o
+// dia, então é baixado no máximo 1x por dia por aparelho. Só os favoritos (bem pequenos)
+// são reconsultados a cada 30 min. Depois da 1ª abertura do dia, abrir a árvore não faz
+// nenhuma consulta ao Supabase.
+var AV_CACHE_KEY = "av_cache_v2";
+function avCacheLer() { try { return JSON.parse(localStorage.getItem(AV_CACHE_KEY) || "null"); } catch (e) { return null; } }
+function avCacheSalvar(o) { try { localStorage.setItem(AV_CACHE_KEY, JSON.stringify(o)); } catch (e) {} }
+
+function avGet(path) {
+  return api(path).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; });
+}
+
+function avCortar(t, n) { t = (t == null) ? "" : String(t); return t.length > n ? t.slice(0, n) : t; }
+
+// Só os dias passados, só o que o fruto usa, textos limitados: o suficiente pra revelar a lembrança
+function avBuscarPensamentos(hoje) {
+  var filtro = "&data=lt." + hoje + "&order=data.desc&limit=500";
+  return avGet("/rest/v1/pensamentos?select=id,data,ele,ela,modo_ele,modo_ela,audio_ele_url,audio_ela_url" + filtro).then(function(rows) {
+    // sem as colunas de áudio (SQL antigo): tenta só o texto
+    return rows || avGet("/rest/v1/pensamentos?select=id,data,ele,ela" + filtro);
+  }).then(function(rows) {
+    if (!Array.isArray(rows)) return null;
+    return rows.filter(function(p) {
+      return (p.ele && p.ele.trim()) || (p.ela && p.ela.trim()) || p.audio_ele_url || p.audio_ela_url;
+    }).map(function(p) {
+      return { id: p.id, data: p.data, ele: avCortar(p.ele, 700), ela: avCortar(p.ela, 700),
+        modo_ele: p.modo_ele || null, modo_ela: p.modo_ela || null,
+        audio_ele_url: p.audio_ele_url || null, audio_ela_url: p.audio_ela_url || null };
+    });
+  });
+}
+
+function avBuscarPerguntas(hoje) {
+  return avGet("/rest/v1/pergunta_respostas?select=dia,pergunta_texto,resposta_ele,resposta_ela,pessoalmente_ele,pessoalmente_ela&dia=lt." + hoje + "&order=dia.desc&limit=500").then(function(rows) {
+    if (!Array.isArray(rows)) return null;
+    return rows.filter(function(p) {
+      return (p.resposta_ele && p.resposta_ele.trim()) || (p.resposta_ela && p.resposta_ela.trim()) || p.pessoalmente_ele || p.pessoalmente_ela;
+    }).map(function(p) {
+      return { dia: p.dia, pergunta_texto: avCortar(p.pergunta_texto, 300),
+        resposta_ele: avCortar(p.resposta_ele, 500), resposta_ela: avCortar(p.resposta_ela, 500),
+        pessoalmente_ele: !!p.pessoalmente_ele, pessoalmente_ela: !!p.pessoalmente_ela };
+    });
+  });
+}
+
+function avCarregarFrutas() {
+  avFrutaPool = [];
+  var dica = document.getElementById("av-dica-fruta");
+  if (dica) dica.style.display = "none";
+  var hoje = hojeStr(), c = avCacheLer();
+  var mesmoDia = !!(c && c.dia === hoje && Array.isArray(c.pens) && Array.isArray(c.perg));
+  var favFresco = mesmoDia && Array.isArray(c.fav) && (Date.now() - (c.favTs || 0)) < 30 * 60000;
+  if (mesmoDia && favFresco) { avRenderizarFrutas(c.pens, c.fav, c.perg); return; }
+  Promise.all([
+    mesmoDia ? c.pens : avBuscarPensamentos(hoje),
+    avGet("/rest/v1/lembrancas_guardadas?select=tipo,ref_id"),
+    mesmoDia ? c.perg : avBuscarPerguntas(hoje)
+  ]).then(function(r) {
+    var pens = r[0] || (c && c.pens) || [];
+    var fav = Array.isArray(r[1]) ? r[1] : ((c && c.fav) || []);
+    var perg = r[2] || (c && c.perg) || [];
+    if (r[0] && r[2] && Array.isArray(r[1])) avCacheSalvar({ dia: hoje, pens: pens, perg: perg, fav: fav, favTs: Date.now() });
+    avRenderizarFrutas(pens, fav, perg);
+  });
+}
+
+// ----- Estações do ano (hemisfério sul) e Natal: filtro de cor na árvore + partículas leves
+var AV_ESTACOES = {
+  verao:     { rotulo: "☀️ Verão · a árvore está dourada de sol",           filtro: "saturate(1.18) brightness(1.05) sepia(0.1)", part: "✨", modo: "pisca", qtd: 7 },
+  outono:    { rotulo: "🍂 Outono · folhas caindo, lembranças amadurecendo", filtro: "sepia(0.35) saturate(1.25) hue-rotate(-8deg)", part: "🍂", modo: "cai", qtd: 8 },
+  inverno:   { rotulo: "❄️ Inverno · a árvore descansa, quentinha de lembranças", filtro: "saturate(0.8) brightness(1.04) hue-rotate(14deg)", part: "❄️", modo: "cai", qtd: 9 },
+  primavera: { rotulo: "🌸 Primavera · a árvore está florindo",              filtro: "saturate(1.15) brightness(1.03)", part: "🌸", modo: "cai", qtd: 8 },
+  natal:     { rotulo: "🎄 Natal · a árvore está iluminada pra vocês",       filtro: "saturate(1.08) brightness(1.02)", part: "✨", modo: "pisca", qtd: 12 }
+};
+
+function avEstacaoAtual() {
+  var d = new Date(), m = d.getMonth(), dia = d.getDate();
+  if (m === 11 && dia >= 18 && dia <= 26) return "natal";
+  if (m === 11 || m <= 1) return "verao";
+  if (m <= 4) return "outono";
+  if (m <= 7) return "inverno";
+  return "primavera";
+}
+
+function avAplicarClima() {
+  var cfg = AV_ESTACOES[avEstacaoAtual()];
+  var img = document.querySelector("#av-tree-wrap .av-tree-img");
+  if (img) img.style.filter = cfg.filtro;
+  var rot = document.getElementById("av-estacao");
+  if (rot) rot.textContent = cfg.rotulo;
+  var camada = document.getElementById("av-clima");
+  if (!camada) return;
+  camada.innerHTML = "";
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var html = "";
+  for (var i = 0; i < cfg.qtd; i++) {
+    var left = Math.round(Math.random() * 94 + 2);
+    var tam = (0.7 + Math.random() * 0.6).toFixed(2);
+    var dur = (6 + Math.random() * 6).toFixed(1);
+    var atraso = (-Math.random() * 10).toFixed(1);
+    if (cfg.modo === "cai") {
+      html += '<span class="av-part cai" style="left:' + left + '%;font-size:' + tam + 'rem;animation-duration:' + dur + 's;animation-delay:' + atraso + 's;--dx:' + Math.round(Math.random() * 60 - 30) + 'px;--rot:' + Math.round(Math.random() * 360) + 'deg">' + cfg.part + '</span>';
+    } else {
+      var topo = Math.round(Math.random() * 62 + 4);
+      html += '<span class="av-part pisca" style="left:' + left + '%;top:' + topo + '%;font-size:' + tam + 'rem;animation-duration:' + (1.6 + Math.random() * 2).toFixed(1) + 's;animation-delay:' + atraso + 's">' + cfg.part + '</span>';
+    }
+  }
+  camada.innerHTML = html;
+}
+
 function avRenderizarFrutas(pensHist, favoritos, perguntasHist) {
   avFavoritosSet = {};
   favoritos.forEach(function(f) { avFavoritosSet[f.tipo + "|" + f.ref_id] = true; });
@@ -4249,32 +4379,65 @@ function avRenderizarFrutas(pensHist, favoritos, perguntasHist) {
 
   var wrap = document.getElementById("av-tree-wrap");
   if (!wrap) return;
+
+  // Os frutos amadurecem ao longo do dia: pequenos de madrugada, no tamanho cheio à noite
+  var agora = new Date();
+  var fracDia = (agora.getHours() * 60 + agora.getMinutes()) / 1440;
+  var crescimento = (0.62 + 0.38 * fracDia).toFixed(3);
+
+  // Frutos que não estavam na árvore na última visita brilham (novidades do dia)
+  var vistos = {};
+  try { (JSON.parse(localStorage.getItem("av_visto") || "[]") || []).forEach(function(k) { vistos[k] = true; }); } catch (e) {}
+  var chavesAgora = [], haNovos = false;
+
   var html = avFrutaPool.map(function(item, idx) {
     var img = AV_FRUTO_IMG[item.raridade] || AV_FRUTO_IMG[item.tipo];
     var p = AV_FRUTA_PONTOS[idx];
-    return '<img class="av-fruta" data-i="' + idx + '" src="' + img + '" alt="" style="left:' + p.left + '%;top:' + p.top + '%">';
+    var chave = item.tipo + "|" + item.refId;
+    chavesAgora.push(chave);
+    var nova = !vistos[chave];
+    if (nova) haNovos = true;
+    return '<img class="av-fruta' + (nova ? " av-nova" : "") + '" data-i="' + idx + '" src="' + img + '" alt="" style="left:' + p.left + '%;top:' + p.top + '%;--g:' + crescimento + '">';
   }).join("");
   wrap.insertAdjacentHTML("beforeend", html);
+  try { localStorage.setItem("av_visto", JSON.stringify(chavesAgora)); } catch (e) {}
 
   wrap.querySelectorAll(".av-fruta").forEach(function(el) {
-    el.addEventListener("click", function() { avAbrirFruta(parseInt(el.getAttribute("data-i"), 10)); });
+    el.addEventListener("click", function() { avColherAnimado(el, parseInt(el.getAttribute("data-i"), 10)); });
   });
 
   var dica = document.getElementById("av-dica-fruta");
   if (dica) dica.style.display = "block";
+  var info = document.getElementById("av-novos-info");
+  if (info) info.style.display = haNovos ? "inline" : "none";
 }
 
-function avCarregarFrutas() {
-  avFrutaPool = [];
-  var dica = document.getElementById("av-dica-fruta");
-  if (dica) dica.style.display = "none";
-  Promise.all([
-    api("/rest/v1/pensamentos?select=*&order=data.desc").then(function(r) { return r.json(); }).catch(function() { return []; }),
-    api("/rest/v1/lembrancas_guardadas?select=tipo,ref_id").then(function(r) { return r.json(); }).catch(function() { return []; }),
-    api("/rest/v1/pergunta_respostas?select=dia,pergunta_texto,resposta_ele,resposta_ela,pessoalmente_ele,pessoalmente_ela&order=dia.desc").then(function(r) { return r.json(); }).catch(function() { return []; })
-  ]).then(function(res) {
-    avRenderizarFrutas(Array.isArray(res[0]) ? res[0] : [], Array.isArray(res[1]) ? res[1] : [], Array.isArray(res[2]) ? res[2] : []);
-  });
+// Colheita: o fruto balança e cai, soltando folhinhas; a lembrança abre e o fruto rebrota
+function avColherAnimado(el, idx) {
+  if (el.classList.contains("av-colhendo")) return;
+  el.classList.remove("av-nova");
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { avAbrirFruta(idx); return; }
+  el.classList.add("av-colhendo");
+  vibrar(15);
+  var wrap = el.parentNode;
+  for (var k = 0; k < 5; k++) {
+    var f = document.createElement("span");
+    f.className = "av-folha";
+    f.textContent = "🍃";
+    f.style.left = el.style.left;
+    f.style.top = el.style.top;
+    f.style.setProperty("--dx", Math.round(Math.random() * 90 - 45) + "px");
+    f.style.setProperty("--rot", Math.round(Math.random() * 300 - 150) + "deg");
+    f.style.animationDelay = (k * 0.05) + "s";
+    wrap.appendChild(f);
+    setTimeout((function(x) { return function() { x.remove(); }; })(f), 1300);
+  }
+  setTimeout(function() { avAbrirFruta(idx); }, 520);
+  setTimeout(function() {
+    el.classList.remove("av-colhendo");
+    el.classList.add("av-rebrota");
+    setTimeout(function() { el.classList.remove("av-rebrota"); }, 700);
+  }, 1150);
 }
 
 function avAbrirFruta(idx) {
@@ -4389,6 +4552,8 @@ function avGuardarFrutaAtual() {
     body: JSON.stringify({ tipo: item.tipo, ref_id: item.refId })
   }).then(function() {
     avFavoritosSet[item.tipo + "|" + item.refId] = true;
+    var cacheAv = avCacheLer();
+    if (cacheAv && Array.isArray(cacheAv.fav)) { cacheAv.fav.push({ tipo: item.tipo, ref_id: item.refId }); avCacheSalvar(cacheAv); }
     vibrar();
     mostrarToast("Guardado no coração ❤️");
     var guardarBtn = document.getElementById("av-revelacao-guardar");
@@ -4438,11 +4603,14 @@ function abrirArvore() {
   document.getElementById("av-marco").textContent = marco;
 
   document.getElementById("arvore-view").classList.add("show");
+  avAplicarClima();
   avCarregarFrutas();
 }
 
 function fecharArvore() {
   document.getElementById("arvore-view").classList.remove("show");
+  var camada = document.getElementById("av-clima");
+  if (camada) camada.innerHTML = ""; // para as animações enquanto a árvore está fechada
 }
 
 // ===== PERGUNTA DO DIA =====

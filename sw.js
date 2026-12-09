@@ -1,4 +1,4 @@
-const CACHE = 'nosso-espaco-v5';
+const CACHE = 'nosso-espaco-v6';
 const MEDIA_CACHE = 'nosso-espaco-media-v1';
 const MEDIA_CACHE_MAX = 250;
 const ASSETS = ['index.html', 'manifest.json'];
@@ -51,6 +51,22 @@ self.addEventListener('fetch', function(e) {
         });
       })
     );
+    return;
+  }
+
+  // Imagens do próprio app (árvore, frutos, mascotes): aparecem na hora do cache e são
+  // atualizadas em segundo plano — não baixa de novo a cada abertura.
+  var u = new URL(req.url);
+  if (req.method === 'GET' && u.origin === self.location.origin && /\.(webp|png|jpe?g)$/i.test(u.pathname)) {
+    e.respondWith(caches.open(CACHE).then(function(cache) {
+      return cache.match(req).then(function(cached) {
+        var rede = fetch(req).then(function(resp) {
+          if (resp && resp.ok) cache.put(req, resp.clone());
+          return resp;
+        }).catch(function() { return cached; });
+        return cached || rede;
+      });
+    }));
     return;
   }
 
