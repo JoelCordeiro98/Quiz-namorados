@@ -393,3 +393,6 @@ alter table pensamentos add column if not exists audio_ela_dur int;
 -- Resposta da Pergunta do Dia editável por 1h: guarda quando cada um respondeu
 alter table pergunta_respostas add column if not exists postado_ele_em timestamptz;
 alter table pergunta_respostas add column if not exists postado_ela_em timestamptz;
+
+-- Foto do coração com zoom (mover pra qualquer lado)
+alter table foto_destaque add column if not exists zoom numeric default 1;

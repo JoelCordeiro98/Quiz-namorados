@@ -139,6 +139,15 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .diario-foto-img{position:absolute;inset:0;background-size:cover;background-position:center;background-color:var(--blk3)}
 .diario-foto.empty::after{content:"+";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:rgba(255,255,255,0.3)}
 .destaque-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;max-height:50vh;overflow-y:auto;margin-bottom:0.5rem}
+.photo-item{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.peek-overlay{position:fixed;inset:0;z-index:650;background:rgba(0,0,0,0.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;flex-direction:column;opacity:0;pointer-events:none;transition:opacity 0.18s ease}
+.peek-overlay.show{opacity:1}
+.peek-card{transform:scale(0.88);transition:transform 0.2s ease;max-width:92vw;text-align:center}
+.peek-overlay.show .peek-card{transform:scale(1)}
+.peek-card img{max-width:92vw;max-height:72vh;border-radius:18px;box-shadow:0 12px 50px rgba(0,0,0,0.7);display:block;margin:0 auto;background:var(--blk3);min-width:40vw;min-height:30vh;object-fit:contain}
+.peek-legenda{margin-top:0.8rem;font-size:0.78rem;color:rgba(255,255,255,0.8)}
+.enquadrar-zoom{display:flex;align-items:center;gap:0.6rem;margin:0 0 1rem;padding:0 0.4rem;color:rgba(255,255,255,0.6);font-size:0.9rem}
+.enquadrar-zoom input{flex:1}
 .destaque-item{aspect-ratio:1;border-radius:10px;background-size:cover;background-position:center;cursor:pointer;background-color:var(--blk3);border:2px solid transparent}
 .destaque-ajustar{width:100%;background:rgba(192,57,43,0.12);border:1px solid rgba(192,57,43,0.3);color:var(--redl);padding:0.65rem;border-radius:12px;font-size:0.8rem;cursor:pointer;font-family:"Lato",sans-serif;margin-bottom:0.9rem}
 .enquadrar-dica{font-size:0.78rem;color:var(--gray);text-align:center;margin-bottom:1.2rem}
@@ -1170,14 +1179,17 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
   <div class="modal-box" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
     <div class="modal-title">🎯 Ajustar enquadramento</div>
-    <p class="enquadrar-dica">Arraste a foto pra escolher o melhor encaixe</p>
+    <p class="enquadrar-dica">Arraste para mover em qualquer direção e use o zoom (ou a pinça) para aproximar</p>
     <div class="enquadrar-preview" id="enquadrar-preview"></div>
+    <div class="enquadrar-zoom"><span>🔍−</span><input type="range" id="enquadrar-zoom" min="100" max="400" value="100" oninput="enquadrarZoom(this.value)"><span>🔍+</span></div>
     <div class="modal-btns">
       <button class="btn-cancel" onclick="fecharModal('modal-enquadrar')">Cancelar</button>
       <button class="btn-save" onclick="salvarEnquadramento()">Salvar</button>
     </div>
   </div>
 </div>
+
+<div class="peek-overlay" id="peek-overlay"><div class="peek-card"><img id="peek-img" alt=""><div class="peek-legenda" id="peek-legenda"></div></div></div>
 
 <!-- LIGHTBOX -->
 <div class="lightbox" id="lightbox" onclick="fecharLightbox()">
@@ -5565,6 +5577,37 @@ function salvarPensamento() {
 // ===== FOTO DE DESTAQUE (foto do casal) =====
 var fotoDestaqueAtual = null;
 
+// Aplica o enquadramento de uma foto: posição (%) + zoom. Com zoom 1 é o "cover" de sempre;
+// com zoom maior a imagem fica maior que a moldura nos DOIS sentidos, então dá pra mover
+// pra cima/baixo e pros lados.
+var dimsImagens = {};
+function dimsDaImagem(url, cb) {
+  if (dimsImagens[url]) { cb(dimsImagens[url]); return; }
+  var i = new Image();
+  i.onload = function() { dimsImagens[url] = { w: i.naturalWidth, h: i.naturalHeight }; cb(dimsImagens[url]); };
+  i.onerror = function() { cb(null); };
+  i.src = url;
+}
+
+function tamanhoEnquadre(d, cw, ch, zoom) {
+  var esc = Math.max(cw / d.w, ch / d.h) * zoom;
+  return { w: d.w * esc, h: d.h * esc };
+}
+
+function aplicarEnquadre(el, url, px, py, zoom) {
+  zoom = (zoom && zoom > 1) ? zoom : 1;
+  el.style.backgroundImage = "url(" + url + ")";
+  el.style.backgroundPosition = (px != null ? px : 50) + "% " + (py != null ? py : 50) + "%";
+  el.style.backgroundSize = "cover";
+  if (zoom <= 1.001) return;
+  dimsDaImagem(url, function(d) {
+    if (!d) return;
+    var cw = el.clientWidth || 170, ch = el.clientHeight || 153;
+    var t = tamanhoEnquadre(d, cw, ch, zoom);
+    el.style.backgroundSize = (t.w / cw * 100) + "% " + (t.h / ch * 100) + "%";
+  });
+}
+
 function carregarFotoDestaque() {
   api("/rest/v1/foto_destaque?id=eq.1&select=*")
     .then(function(r) { return r.json(); })
@@ -5575,12 +5618,12 @@ function carregarFotoDestaque() {
       var img = document.getElementById("diario-foto-img");
       var foto = document.getElementById("diario-foto");
       if (row && row.url) {
-        img.style.backgroundImage = "url(" + row.url + ")";
-        img.style.backgroundPosition = (row.pos_x != null ? row.pos_x : 50) + "% " + (row.pos_y != null ? row.pos_y : 50) + "%";
+        aplicarEnquadre(img, row.url, row.pos_x, row.pos_y, row.zoom);
         foto.classList.remove("empty");
       } else {
         img.style.backgroundImage = "";
         img.style.backgroundPosition = "";
+        img.style.backgroundSize = "";
         foto.classList.add("empty");
       }
     });
@@ -5596,7 +5639,7 @@ function abrirModalDestaque() {
     fotos.forEach(function(m) {
       var div = document.createElement("div");
       div.className = "destaque-item";
-      div.style.backgroundImage = "url(" + m.url + ")";
+      div.style.backgroundImage = "url(" + urlGradeMidia(m) + ")";
       div.onclick = function() { selecionarFotoDestaque(m); };
       grid.appendChild(div);
     });
@@ -5607,73 +5650,135 @@ function abrirModalDestaque() {
 }
 
 function selecionarFotoDestaque(m) {
-  abrirModalEnquadrar(m.url, m.id, 50, 50);
+  abrirModalEnquadrar(m.url, m.id, 50, 50, 1);
 }
 
 function abrirEnquadramentoAtual() {
   if (!fotoDestaqueAtual || !fotoDestaqueAtual.url) return;
-  abrirModalEnquadrar(fotoDestaqueAtual.url, fotoDestaqueAtual.midia_id, fotoDestaqueAtual.pos_x, fotoDestaqueAtual.pos_y);
+  abrirModalEnquadrar(fotoDestaqueAtual.url, fotoDestaqueAtual.midia_id, fotoDestaqueAtual.pos_x, fotoDestaqueAtual.pos_y, fotoDestaqueAtual.zoom);
 }
 
-var enquadrarState = { url: "", midiaId: null, posX: 50, posY: 50, arrastando: false, lastX: 0, lastY: 0 };
+var enquadrarState = { url: "", midiaId: null, posX: 50, posY: 50, zoom: 1, arrastando: false, lastX: 0, lastY: 0, pointers: {}, startDist: 0, startZoom: 1 };
 
-function abrirModalEnquadrar(url, midiaId, posX, posY) {
+function abrirModalEnquadrar(url, midiaId, posX, posY, zoom) {
   enquadrarState.url = url;
   enquadrarState.midiaId = midiaId;
   enquadrarState.posX = (posX != null) ? posX : 50;
   enquadrarState.posY = (posY != null) ? posY : 50;
-  var preview = document.getElementById("enquadrar-preview");
-  preview.style.backgroundImage = "url(" + url + ")";
-  atualizarPosicaoEnquadramento();
+  enquadrarState.zoom = (zoom && zoom > 1) ? zoom : 1;
+  enquadrarState.pointers = {};
+  document.getElementById("enquadrar-zoom").value = Math.round(enquadrarState.zoom * 100);
   document.getElementById("modal-enquadrar").classList.add("show");
+  atualizarPosicaoEnquadramento();
 }
 
 function atualizarPosicaoEnquadramento() {
-  document.getElementById("enquadrar-preview").style.backgroundPosition = enquadrarState.posX + "% " + enquadrarState.posY + "%";
+  aplicarEnquadre(document.getElementById("enquadrar-preview"), enquadrarState.url, enquadrarState.posX, enquadrarState.posY, enquadrarState.zoom);
+}
+
+function enquadrarZoom(v) {
+  enquadrarState.zoom = Math.min(4, Math.max(1, parseInt(v, 10) / 100));
+  atualizarPosicaoEnquadramento();
 }
 
 function ativarArrasteEnquadramento() {
   var area = document.getElementById("enquadrar-preview");
   if (!area) return;
+  function definirZoom(z) {
+    enquadrarState.zoom = Math.min(4, Math.max(1, z));
+    document.getElementById("enquadrar-zoom").value = Math.round(enquadrarState.zoom * 100);
+    atualizarPosicaoEnquadramento();
+  }
   area.addEventListener("pointerdown", function(e) {
-    enquadrarState.arrastando = true;
-    enquadrarState.lastX = e.clientX;
-    enquadrarState.lastY = e.clientY;
-    area.style.cursor = "grabbing";
-    if (area.setPointerCapture) area.setPointerCapture(e.pointerId);
+    enquadrarState.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(enquadrarState.pointers);
+    if (ids.length === 1) {
+      enquadrarState.arrastando = true;
+      enquadrarState.lastX = e.clientX;
+      enquadrarState.lastY = e.clientY;
+      area.style.cursor = "grabbing";
+    } else if (ids.length === 2) {
+      enquadrarState.arrastando = false;
+      var pts = ids.map(function(k) { return enquadrarState.pointers[k]; });
+      enquadrarState.startDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      enquadrarState.startZoom = enquadrarState.zoom;
+    }
+    if (area.setPointerCapture) { try { area.setPointerCapture(e.pointerId); } catch (err) {} }
   });
   area.addEventListener("pointermove", function(e) {
+    if (!enquadrarState.pointers[e.pointerId]) return;
+    enquadrarState.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(enquadrarState.pointers);
+    if (ids.length === 2) {
+      var pts = ids.map(function(k) { return enquadrarState.pointers[k]; });
+      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (enquadrarState.startDist > 0) definirZoom(enquadrarState.startZoom * dist / enquadrarState.startDist);
+      return;
+    }
     if (!enquadrarState.arrastando) return;
     var dx = e.clientX - enquadrarState.lastX;
     var dy = e.clientY - enquadrarState.lastY;
     enquadrarState.lastX = e.clientX;
     enquadrarState.lastY = e.clientY;
-    enquadrarState.posX = Math.min(100, Math.max(0, enquadrarState.posX - dx * 0.5));
-    enquadrarState.posY = Math.min(100, Math.max(0, enquadrarState.posY - dy * 0.5));
+    var d = dimsImagens[enquadrarState.url];
+    if (!d) return;
+    var cw = area.clientWidth || 170, ch = area.clientHeight || 153;
+    var t = tamanhoEnquadre(d, cw, ch, enquadrarState.zoom);
+    var folgaX = t.w - cw, folgaY = t.h - ch;
+    // a imagem acompanha o dedo 1:1 (posição % = quanto da folga já foi "gasto")
+    if (folgaX > 1) enquadrarState.posX = Math.min(100, Math.max(0, enquadrarState.posX - dx / folgaX * 100));
+    if (folgaY > 1) enquadrarState.posY = Math.min(100, Math.max(0, enquadrarState.posY - dy / folgaY * 100));
     atualizarPosicaoEnquadramento();
   });
-  function soltar() { enquadrarState.arrastando = false; area.style.cursor = "grab"; }
+  function soltar(e) {
+    delete enquadrarState.pointers[e.pointerId];
+    var restantes = Object.keys(enquadrarState.pointers);
+    enquadrarState.arrastando = false;
+    if (restantes.length === 1) {
+      var p1 = enquadrarState.pointers[restantes[0]];
+      enquadrarState.arrastando = true;
+      enquadrarState.lastX = p1.x; enquadrarState.lastY = p1.y;
+    } else if (restantes.length === 0) {
+      area.style.cursor = "grab";
+    }
+  }
   area.addEventListener("pointerup", soltar);
   area.addEventListener("pointercancel", soltar);
-  area.addEventListener("pointerleave", soltar);
+  area.addEventListener("wheel", function(e) {
+    e.preventDefault();
+    definirZoom(enquadrarState.zoom * (e.deltaY < 0 ? 1.08 : 0.92));
+  }, { passive: false });
 }
 
 function salvarEnquadramento() {
-  api("/rest/v1/foto_destaque?on_conflict=id", {
-    method: "POST",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + session.access_token,
-      "Content-Type": "application/json",
-      "Prefer": "resolution=merge-duplicates,return=minimal"
-    },
-    body: JSON.stringify({ id: 1, url: enquadrarState.url, midia_id: enquadrarState.midiaId, pos_x: enquadrarState.posX, pos_y: enquadrarState.posY })
-  }).then(function() {
+  function enviar(corpo) {
+    return api("/rest/v1/foto_destaque?on_conflict=id", {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + session.access_token,
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal"
+      },
+      body: JSON.stringify(corpo)
+    });
+  }
+  var base = { id: 1, url: enquadrarState.url, midia_id: enquadrarState.midiaId, pos_x: enquadrarState.posX, pos_y: enquadrarState.posY };
+  var completo = Object.assign({}, base, { zoom: enquadrarState.zoom });
+  enviar(completo).then(function(r) {
+    if (r.ok) return true;
+    // provavelmente falta a coluna "zoom" (SQL novo): salva sem ela pra não perder o resto
+    return enviar(base).then(function(r2) {
+      if (r2.ok && enquadrarState.zoom > 1) mostrarToast("Salvei sem o zoom: rode o SQL novo no Supabase.");
+      return r2.ok;
+    });
+  }).then(function(ok) {
+    if (!ok) { mostrarToast("Não deu pra salvar a foto agora."); return; }
     fecharModal("modal-enquadrar");
     fecharModal("modal-destaque");
     carregarFotoDestaque();
     mostrarToast("✓ Foto do casal atualizada!");
-  });
+  }).catch(function() { mostrarToast("Sem conexão: não deu pra salvar."); });
 }
 
 // ===== RELEMBRANDO (memória do passado) =====
@@ -5762,7 +5867,64 @@ function carregarImagemComRetentativa(div, url, tentativa) {
   img.src = tentativa > 0 ? (url + (url.indexOf("?") >= 0 ? "&" : "?") + "_r=" + tentativa) : url;
 }
 
+// ===== PRÉVIA AO SEGURAR (estilo Instagram): segure a foto na galeria, solte pra fechar =====
+var peekFechadoEm = 0;
+var peekEstado = { timer: null, ativo: false, x: 0, y: 0 };
+
+function abrirPeek(idx) {
+  var m = midias[idx];
+  if (!m) return false;
+  var mini = m.thumb_url || null;
+  var alvo = m.tipo === "video" ? mini : urlEfetivaMidia(m);
+  if (!alvo) return false;
+  var img = document.getElementById("peek-img");
+  img.src = mini || alvo;
+  if (m.tipo !== "video" && mini && alvo !== mini) {
+    var t = new Image();
+    t.onload = function() { if (peekEstado.ativo) img.src = t.src; };
+    t.src = alvo;
+  }
+  var data = formatarDataBR(m.data_evento || m.criado_em);
+  var leg = (m.legenda_j && m.legenda_j.trim()) || (m.legenda_r && m.legenda_r.trim()) || "";
+  document.getElementById("peek-legenda").textContent = data + (leg ? " · " + leg : "");
+  document.getElementById("peek-overlay").classList.add("show");
+  vibrar(12);
+  return true;
+}
+
+function fecharPeek() {
+  clearTimeout(peekEstado.timer);
+  if (peekEstado.ativo) {
+    peekEstado.ativo = false;
+    peekFechadoEm = Date.now();
+    document.getElementById("peek-overlay").classList.remove("show");
+  }
+}
+
+function ativarPeekGaleria() {
+  var grid = document.getElementById("photo-grid");
+  if (!grid || grid._peek) return;
+  grid._peek = true;
+  grid.addEventListener("contextmenu", function(e) { if (e.target.closest(".photo-item")) e.preventDefault(); });
+  grid.addEventListener("pointerdown", function(e) {
+    var it = e.target.closest(".photo-item");
+    if (!it) return;
+    var idx = Array.prototype.indexOf.call(grid.children, it);
+    peekEstado.x = e.clientX; peekEstado.y = e.clientY;
+    clearTimeout(peekEstado.timer);
+    peekEstado.timer = setTimeout(function() {
+      peekEstado.ativo = abrirPeek(idx);
+    }, 380);
+  });
+  grid.addEventListener("pointermove", function(e) {
+    if (peekEstado.ativo) return;
+    if (Math.abs(e.clientX - peekEstado.x) > 10 || Math.abs(e.clientY - peekEstado.y) > 10) clearTimeout(peekEstado.timer);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function(ev) { grid.addEventListener(ev, fecharPeek); });
+}
+
 function renderGaleria() {
+  ativarPeekGaleria();
   var grid = document.getElementById("photo-grid");
   grid.innerHTML = "";
   if (midias.length === 0) {
@@ -5800,7 +5962,7 @@ function renderGaleria() {
       div.setAttribute("data-src", urlGradeMidia(m));
       galeriaObserver.observe(div);
     }
-    div.onclick = function() { abrirLightbox(idx); };
+    div.onclick = function() { if (Date.now() - peekFechadoEm < 450) return; abrirLightbox(idx); };
     grid.appendChild(div);
   });
 }
@@ -6106,7 +6268,8 @@ function salvarFotos() {
     if (!isVideo) {
       // Foto: versão principal (até 1800px) + miniatura (até 420px) pra grade da galeria
       preparo = Promise.all([comprimirImagem(file, 1800, 0.82), comprimirImagem(file, 420, 0.7)]).then(function(r) {
-        if (r[0] && r[0].size < file.size) {
+        var tipoSeguro = /^image\/(jpeg|png|webp|gif)$/.test(mime);
+        if (r[0] && (r[0].size < file.size || !tipoSeguro)) {
           var nomeJpg = (file.name || "foto").replace(/\.[^.]+$/, "") + ".jpg";
           file = new File([r[0]], nomeJpg, { type: "image/jpeg" });
           mime = "image/jpeg";
@@ -6210,6 +6373,30 @@ function abrirLightbox(idx) {
   document.getElementById("lightbox").classList.add("show");
 }
 
+// Mostra a miniatura na hora (já está no aparelho) e troca pela foto inteira quando ela
+// chegar. Se a foto inteira não carregar, a miniatura fica na tela e o app avisa o motivo,
+// em vez de deixar o visor todo preto.
+function lboxCarregarFoto(img, m, cont) {
+  var cheia = urlEfetivaMidia(m);
+  var mini = m.thumb_url && m.thumb_url !== cheia ? m.thumb_url : null;
+  if (mini) img.src = mini;
+  function tentar(n) {
+    if (!img.isConnected) return;
+    var t = new Image();
+    t.onload = function() { if (img.isConnected) img.src = t.src; };
+    t.onerror = function() {
+      if (!img.isConnected) return;
+      if (n < 4) { setTimeout(function() { tentar(n + 1); }, 700 * (n + 1)); return; }
+      fetch(cheia, { method: "HEAD", cache: "no-store" }).then(function(r) {
+        mostrarToast(mini ? "Só consegui a prévia da foto (erro " + r.status + " na original)." : "Foto indisponível (erro " + r.status + ").");
+      }).catch(function() { mostrarToast("Não consegui carregar a foto. Verifique a conexão."); });
+      if (!mini) { var aviso = document.createElement("div"); aviso.className = "lbox-caption-texto"; aviso.textContent = "Não foi possível carregar esta foto."; cont.appendChild(aviso); }
+    };
+    t.src = n > 0 ? (cheia + (cheia.indexOf("?") >= 0 ? "&" : "?") + "_r=" + n) : cheia;
+  }
+  tentar(0);
+}
+
 function renderLboxItem() {
   var m = midias[curLbox];
   var cont = document.getElementById("lbox-content");
@@ -6228,7 +6415,7 @@ function renderLboxItem() {
     img.onclick = function(e) { e.stopPropagation(); };
     cont.appendChild(img);
     ativarZoomImagem(img);
-    carregarImgComRetentativa(img, urlEfetivaMidia(m));
+    lboxCarregarFoto(img, m, cont);
   }
   atualizarLboxCaption(m);
 }
