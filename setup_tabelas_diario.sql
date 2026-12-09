@@ -396,3 +396,6 @@ alter table pergunta_respostas add column if not exists postado_ela_em timestamp
 
 -- Foto do coração com zoom (mover pra qualquer lado)
 alter table foto_destaque add column if not exists zoom numeric default 1;
+
+-- Foto do coração: modo de encaixe ('inteira' = foto toda dentro do coração, 'preencher' = cobre tudo)
+alter table foto_destaque add column if not exists encaixe text;

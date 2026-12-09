@@ -146,8 +146,6 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .peek-overlay.show .peek-card{transform:scale(1)}
 .peek-card img{max-width:92vw;max-height:72vh;border-radius:18px;box-shadow:0 12px 50px rgba(0,0,0,0.7);display:block;margin:0 auto;background:var(--blk3);min-width:40vw;min-height:30vh;object-fit:contain}
 .peek-legenda{margin-top:0.8rem;font-size:0.78rem;color:rgba(255,255,255,0.8)}
-.enquadrar-zoom{display:flex;align-items:center;gap:0.6rem;margin:0 0 1rem;padding:0 0.4rem;color:rgba(255,255,255,0.6);font-size:0.9rem}
-.enquadrar-zoom input{flex:1}
 .destaque-item{aspect-ratio:1;border-radius:10px;background-size:cover;background-position:center;cursor:pointer;background-color:var(--blk3);border:2px solid transparent}
 .destaque-ajustar{width:100%;background:rgba(192,57,43,0.12);border:1px solid rgba(192,57,43,0.3);color:var(--redl);padding:0.65rem;border-radius:12px;font-size:0.8rem;cursor:pointer;font-family:"Lato",sans-serif;margin-bottom:0.9rem}
 .enquadrar-dica{font-size:0.78rem;color:var(--gray);text-align:center;margin-bottom:1.2rem}
@@ -1179,9 +1177,12 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
   <div class="modal-box" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
     <div class="modal-title">🎯 Ajustar enquadramento</div>
-    <p class="enquadrar-dica">Arraste para mover em qualquer direção e use o zoom (ou a pinça) para aproximar</p>
+    <p class="enquadrar-dica">Arraste a foto para ajustar na horizontal e na vertical</p>
     <div class="enquadrar-preview" id="enquadrar-preview"></div>
-    <div class="enquadrar-zoom"><span>🔍−</span><input type="range" id="enquadrar-zoom" min="100" max="400" value="100" oninput="enquadrarZoom(this.value)"><span>🔍+</span></div>
+    <div class="pm-modo" id="enq-modos" style="margin:0 0 1rem">
+      <button type="button" data-m="inteira" onclick="enquadrarModo('inteira')">🖼 Foto inteira</button>
+      <button type="button" data-m="preencher" onclick="enquadrarModo('preencher')">⬛ Preencher</button>
+    </div>
     <div class="modal-btns">
       <button class="btn-cancel" onclick="fecharModal('modal-enquadrar')">Cancelar</button>
       <button class="btn-save" onclick="salvarEnquadramento()">Salvar</button>
@@ -5577,35 +5578,39 @@ function salvarPensamento() {
 // ===== FOTO DE DESTAQUE (foto do casal) =====
 var fotoDestaqueAtual = null;
 
-// Aplica o enquadramento de uma foto: posição (%) + zoom. Com zoom 1 é o "cover" de sempre;
-// com zoom maior a imagem fica maior que a moldura nos DOIS sentidos, então dá pra mover
-// pra cima/baixo e pros lados.
+// Enquadramento da foto do coração. Modo "inteira" (padrão): a foto toda cabe no coração
+// (sobra moldura escura no lado que não preenche). Modo "preencher": a foto cobre o coração
+// inteiro e corta o que passar. Nos dois dá pra arrastar na horizontal e na vertical.
 var dimsImagens = {};
-function dimsDaImagem(url, cb) {
-  if (dimsImagens[url]) { cb(dimsImagens[url]); return; }
-  var i = new Image();
-  i.onload = function() { dimsImagens[url] = { w: i.naturalWidth, h: i.naturalHeight }; cb(dimsImagens[url]); };
-  i.onerror = function() { cb(null); };
-  i.src = url;
+
+// Tenta cada endereço da lista até um carregar (a original às vezes falha; a miniatura
+// de 420px é mais que suficiente pro coração).
+function resolverImagem(urls, cb) {
+  var lista = urls.filter(Boolean);
+  (function tentar(i) {
+    if (i >= lista.length) { cb(null); return; }
+    if (dimsImagens[lista[i]]) { cb(lista[i]); return; }
+    var img = new Image();
+    img.onload = function() { dimsImagens[lista[i]] = { w: img.naturalWidth, h: img.naturalHeight }; cb(lista[i]); };
+    img.onerror = function() { tentar(i + 1); };
+    img.src = lista[i];
+  })(0);
 }
 
-function tamanhoEnquadre(d, cw, ch, zoom) {
-  var esc = Math.max(cw / d.w, ch / d.h) * zoom;
-  return { w: d.w * esc, h: d.h * esc };
-}
-
-function aplicarEnquadre(el, url, px, py, zoom) {
-  zoom = (zoom && zoom > 1) ? zoom : 1;
-  el.style.backgroundImage = "url(" + url + ")";
-  el.style.backgroundPosition = (px != null ? px : 50) + "% " + (py != null ? py : 50) + "%";
-  el.style.backgroundSize = "cover";
-  if (zoom <= 1.001) return;
-  dimsDaImagem(url, function(d) {
-    if (!d) return;
-    var cw = el.clientWidth || 170, ch = el.clientHeight || 153;
-    var t = tamanhoEnquadre(d, cw, ch, zoom);
-    el.style.backgroundSize = (t.w / cw * 100) + "% " + (t.h / ch * 100) + "%";
+function aplicarEnquadre(el, urls, px, py, modo, cb) {
+  resolverImagem(urls, function(url) {
+    if (!url) { el.style.backgroundImage = ""; if (cb) cb(null); return; }
+    el.style.backgroundImage = "url(" + url + ")";
+    el.style.backgroundRepeat = "no-repeat";
+    el.style.backgroundSize = modo === "inteira" ? "contain" : "cover";
+    el.style.backgroundPosition = (px != null ? px : 50) + "% " + (py != null ? py : 50) + "%";
+    if (cb) cb(url);
   });
+}
+
+function miniaturaDaMidia(midiaId, urlDestaque) {
+  var m = midias.find(function(x) { return x.id === midiaId || (x.url === urlDestaque); });
+  return m ? m.thumb_url : null;
 }
 
 function carregarFotoDestaque() {
@@ -5618,12 +5623,13 @@ function carregarFotoDestaque() {
       var img = document.getElementById("diario-foto-img");
       var foto = document.getElementById("diario-foto");
       if (row && row.url) {
-        aplicarEnquadre(img, row.url, row.pos_x, row.pos_y, row.zoom);
+        // fotos escolhidas antes dessa opção (sem "encaixe" salvo) continuam preenchendo
+        var modo = row.encaixe || "preencher";
         foto.classList.remove("empty");
+        aplicarEnquadre(img, [row.url, miniaturaDaMidia(row.midia_id, row.url)], row.pos_x, row.pos_y, modo);
+        if (!midias.length) setTimeout(function() { if (fotoDestaqueAtual === row) aplicarEnquadre(img, [row.url, miniaturaDaMidia(row.midia_id, row.url)], row.pos_x, row.pos_y, modo); }, 2500);
       } else {
         img.style.backgroundImage = "";
-        img.style.backgroundPosition = "";
-        img.style.backgroundSize = "";
         foto.classList.add("empty");
       }
     });
@@ -5650,104 +5656,75 @@ function abrirModalDestaque() {
 }
 
 function selecionarFotoDestaque(m) {
-  abrirModalEnquadrar(m.url, m.id, 50, 50, 1);
+  abrirModalEnquadrar(m.url, m.id, 50, 50, "inteira", m.thumb_url);
 }
 
 function abrirEnquadramentoAtual() {
   if (!fotoDestaqueAtual || !fotoDestaqueAtual.url) return;
-  abrirModalEnquadrar(fotoDestaqueAtual.url, fotoDestaqueAtual.midia_id, fotoDestaqueAtual.pos_x, fotoDestaqueAtual.pos_y, fotoDestaqueAtual.zoom);
+  abrirModalEnquadrar(fotoDestaqueAtual.url, fotoDestaqueAtual.midia_id, fotoDestaqueAtual.pos_x, fotoDestaqueAtual.pos_y, fotoDestaqueAtual.encaixe || "preencher", miniaturaDaMidia(fotoDestaqueAtual.midia_id, fotoDestaqueAtual.url));
 }
 
-var enquadrarState = { url: "", midiaId: null, posX: 50, posY: 50, zoom: 1, arrastando: false, lastX: 0, lastY: 0, pointers: {}, startDist: 0, startZoom: 1 };
+var enquadrarState = { url: "", fallback: null, usada: null, midiaId: null, posX: 50, posY: 50, modo: "inteira", arrastando: false, lastX: 0, lastY: 0 };
 
-function abrirModalEnquadrar(url, midiaId, posX, posY, zoom) {
+function abrirModalEnquadrar(url, midiaId, posX, posY, modo, fallback) {
   enquadrarState.url = url;
+  enquadrarState.fallback = fallback || null;
+  enquadrarState.usada = null;
   enquadrarState.midiaId = midiaId;
   enquadrarState.posX = (posX != null) ? posX : 50;
   enquadrarState.posY = (posY != null) ? posY : 50;
-  enquadrarState.zoom = (zoom && zoom > 1) ? zoom : 1;
-  enquadrarState.pointers = {};
-  document.getElementById("enquadrar-zoom").value = Math.round(enquadrarState.zoom * 100);
+  enquadrarState.modo = modo === "preencher" ? "preencher" : "inteira";
   document.getElementById("modal-enquadrar").classList.add("show");
   atualizarPosicaoEnquadramento();
 }
 
 function atualizarPosicaoEnquadramento() {
-  aplicarEnquadre(document.getElementById("enquadrar-preview"), enquadrarState.url, enquadrarState.posX, enquadrarState.posY, enquadrarState.zoom);
+  Array.prototype.forEach.call(document.querySelectorAll("#enq-modos button"), function(b) {
+    b.classList.toggle("ativo", b.getAttribute("data-m") === enquadrarState.modo);
+  });
+  aplicarEnquadre(document.getElementById("enquadrar-preview"), [enquadrarState.url, enquadrarState.fallback], enquadrarState.posX, enquadrarState.posY, enquadrarState.modo, function(usada) {
+    enquadrarState.usada = usada;
+    if (!usada) mostrarToast("Não consegui carregar essa foto.");
+  });
 }
 
-function enquadrarZoom(v) {
-  enquadrarState.zoom = Math.min(4, Math.max(1, parseInt(v, 10) / 100));
+function enquadrarModo(modo) {
+  enquadrarState.modo = modo;
+  enquadrarState.posX = 50;
+  enquadrarState.posY = 50;
   atualizarPosicaoEnquadramento();
 }
 
 function ativarArrasteEnquadramento() {
   var area = document.getElementById("enquadrar-preview");
   if (!area) return;
-  function definirZoom(z) {
-    enquadrarState.zoom = Math.min(4, Math.max(1, z));
-    document.getElementById("enquadrar-zoom").value = Math.round(enquadrarState.zoom * 100);
-    atualizarPosicaoEnquadramento();
-  }
   area.addEventListener("pointerdown", function(e) {
-    enquadrarState.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var ids = Object.keys(enquadrarState.pointers);
-    if (ids.length === 1) {
-      enquadrarState.arrastando = true;
-      enquadrarState.lastX = e.clientX;
-      enquadrarState.lastY = e.clientY;
-      area.style.cursor = "grabbing";
-    } else if (ids.length === 2) {
-      enquadrarState.arrastando = false;
-      var pts = ids.map(function(k) { return enquadrarState.pointers[k]; });
-      enquadrarState.startDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      enquadrarState.startZoom = enquadrarState.zoom;
-    }
+    enquadrarState.arrastando = true;
+    enquadrarState.lastX = e.clientX;
+    enquadrarState.lastY = e.clientY;
+    area.style.cursor = "grabbing";
     if (area.setPointerCapture) { try { area.setPointerCapture(e.pointerId); } catch (err) {} }
   });
   area.addEventListener("pointermove", function(e) {
-    if (!enquadrarState.pointers[e.pointerId]) return;
-    enquadrarState.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var ids = Object.keys(enquadrarState.pointers);
-    if (ids.length === 2) {
-      var pts = ids.map(function(k) { return enquadrarState.pointers[k]; });
-      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (enquadrarState.startDist > 0) definirZoom(enquadrarState.startZoom * dist / enquadrarState.startDist);
-      return;
-    }
     if (!enquadrarState.arrastando) return;
     var dx = e.clientX - enquadrarState.lastX;
     var dy = e.clientY - enquadrarState.lastY;
     enquadrarState.lastX = e.clientX;
     enquadrarState.lastY = e.clientY;
-    var d = dimsImagens[enquadrarState.url];
+    var d = enquadrarState.usada && dimsImagens[enquadrarState.usada];
     if (!d) return;
     var cw = area.clientWidth || 170, ch = area.clientHeight || 153;
-    var t = tamanhoEnquadre(d, cw, ch, enquadrarState.zoom);
-    var folgaX = t.w - cw, folgaY = t.h - ch;
-    // a imagem acompanha o dedo 1:1 (posição % = quanto da folga já foi "gasto")
-    if (folgaX > 1) enquadrarState.posX = Math.min(100, Math.max(0, enquadrarState.posX - dx / folgaX * 100));
-    if (folgaY > 1) enquadrarState.posY = Math.min(100, Math.max(0, enquadrarState.posY - dy / folgaY * 100));
-    atualizarPosicaoEnquadramento();
+    var esc = enquadrarState.modo === "inteira" ? Math.min(cw / d.w, ch / d.h) : Math.max(cw / d.w, ch / d.h);
+    // folga com sinal: positiva = a foto passa da moldura (preencher), negativa = sobra moldura (inteira)
+    var folgaX = d.w * esc - cw, folgaY = d.h * esc - ch;
+    // a foto acompanha o dedo 1:1
+    if (Math.abs(folgaX) > 1) enquadrarState.posX = Math.min(100, Math.max(0, enquadrarState.posX - dx / folgaX * 100));
+    if (Math.abs(folgaY) > 1) enquadrarState.posY = Math.min(100, Math.max(0, enquadrarState.posY - dy / folgaY * 100));
+    area.style.backgroundPosition = enquadrarState.posX + "% " + enquadrarState.posY + "%";
   });
-  function soltar(e) {
-    delete enquadrarState.pointers[e.pointerId];
-    var restantes = Object.keys(enquadrarState.pointers);
-    enquadrarState.arrastando = false;
-    if (restantes.length === 1) {
-      var p1 = enquadrarState.pointers[restantes[0]];
-      enquadrarState.arrastando = true;
-      enquadrarState.lastX = p1.x; enquadrarState.lastY = p1.y;
-    } else if (restantes.length === 0) {
-      area.style.cursor = "grab";
-    }
-  }
+  function soltar() { enquadrarState.arrastando = false; area.style.cursor = "grab"; }
   area.addEventListener("pointerup", soltar);
   area.addEventListener("pointercancel", soltar);
-  area.addEventListener("wheel", function(e) {
-    e.preventDefault();
-    definirZoom(enquadrarState.zoom * (e.deltaY < 0 ? 1.08 : 0.92));
-  }, { passive: false });
 }
 
 function salvarEnquadramento() {
@@ -5764,12 +5741,12 @@ function salvarEnquadramento() {
     });
   }
   var base = { id: 1, url: enquadrarState.url, midia_id: enquadrarState.midiaId, pos_x: enquadrarState.posX, pos_y: enquadrarState.posY };
-  var completo = Object.assign({}, base, { zoom: enquadrarState.zoom });
+  var completo = Object.assign({}, base, { encaixe: enquadrarState.modo });
   enviar(completo).then(function(r) {
     if (r.ok) return true;
-    // provavelmente falta a coluna "zoom" (SQL novo): salva sem ela pra não perder o resto
+    // provavelmente falta a coluna "encaixe" (SQL novo): salva sem ela pra não perder o resto
     return enviar(base).then(function(r2) {
-      if (r2.ok && enquadrarState.zoom > 1) mostrarToast("Salvei sem o zoom: rode o SQL novo no Supabase.");
+      if (r2.ok) mostrarToast("Salvei, mas sem o modo de encaixe: rode o SQL novo no Supabase.");
       return r2.ok;
     });
   }).then(function(ok) {
