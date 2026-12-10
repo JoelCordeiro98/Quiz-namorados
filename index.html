@@ -137,7 +137,14 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .diario-postar:disabled{border-color:rgba(255,255,255,0.1);background:transparent;color:rgba(255,255,255,0.3);cursor:default}
 .diario-salvo{font-size:0.7rem;color:var(--gray);margin-top:0.6rem;opacity:0;transition:opacity 0.3s;height:1rem}
 .diario-salvo.show{opacity:1}
-.diario-foto{position:relative;width:170px;height:153px;margin:1.2rem auto 0;cursor:pointer;background:var(--blk3);border:2px solid rgba(192,57,43,0.55);clip-path:path("M85,150 C35.7,112.2 0,76.5 0,45.9 C0,20.4 20.4,0 45.9,0 C64.6,0 78.2,10.2 85,27.2 C91.8,10.2 105.4,0 124.1,0 C149.6,0 170,20.4 170,45.9 C170,76.5 134.3,112.2 85,150 Z")}
+.coracao-natal{--hw:min(200px,62vw);position:relative;width:var(--hw);margin:1.2rem auto 0}
+.coracao-natal.natal{--hw:min(196px,calc((100vw - 3.5rem) / 1.75));margin-top:2.2rem}
+.coracao-aro{filter:drop-shadow(0 0 3px rgba(231,76,60,0.95)) drop-shadow(0 0 9px rgba(231,76,60,0.45))}
+.diario-foto{position:relative;width:100%;aspect-ratio:170/153;cursor:pointer;background:var(--blk3);clip-path:url(#clip-coracao);-webkit-clip-path:url(#clip-coracao)}
+.natal-kid{display:none;position:absolute;pointer-events:none;z-index:3;height:auto;-webkit-user-drag:none;user-select:none}
+.coracao-natal.natal .natal-kid{display:block}
+.natal-kid.menino{left:-37%;top:-9.5%;width:52%}
+.natal-kid.menina{left:85.7%;top:-9.5%;width:50%}
 .diario-foto-img{position:absolute;inset:0;background-size:cover;background-position:center;background-color:var(--blk3)}
 .diario-foto.empty::after{content:"+";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:rgba(255,255,255,0.3)}
 .destaque-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;max-height:50vh;overflow-y:auto;margin-bottom:0.5rem}
@@ -733,11 +740,16 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
         </div>
       </div>
       <div class="diario-salvo" id="diario-salvo">Salvo ♥</div>
-      <div class="diario-foto empty" id="diario-foto" onclick="abrirModalDestaque()">
-        <div class="diario-foto-img" id="diario-foto-img"></div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="clip-coracao" clipPathUnits="objectBoundingBox"><path d="M 0.50000,0.98039 C 0.21000,0.73333 0.00000,0.50000 0.00000,0.30000 C 0.00000,0.13333 0.12000,0.00000 0.27000,0.00000 C 0.38000,0.00000 0.46000,0.06667 0.50000,0.17778 C 0.54000,0.06667 0.62000,0.00000 0.73000,0.00000 C 0.88000,0.00000 1.00000,0.13333 1.00000,0.30000 C 1.00000,0.50000 0.79000,0.73333 0.50000,0.98039 Z"/></clipPath></defs></svg>
+      <div class="coracao-natal" id="coracao-natal">
+        <div class="coracao-aro">
+          <div class="diario-foto empty" id="diario-foto" onclick="abrirModalDestaque()">
+            <div class="diario-foto-img" id="diario-foto-img"></div>
+          </div>
+        </div>
+        <img class="natal-kid menino" id="natal-menino" alt="">
+        <img class="natal-kid menina" id="natal-menina" alt="">
       </div>
-      <img class="mascote mascote-ele" src="mascote-menino-aceno.png" alt="">
-      <img class="mascote mascote-ela" src="mascote-menina-aceno.png" alt="">
     </div>
 
     <div class="musica-section">
@@ -750,7 +762,6 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
         </div>
         <div class="musica-arrow">›</div>
       </div>
-      <img class="mascote mascote-musica" src="mascote-beijo-boca.png" alt="">
     </div>
 
     <div class="home-cards">
@@ -835,7 +846,6 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
         </div>
         <div class="hcard-mini-arrow">›</div>
       </div>
-      <img class="mascote mascote-cards" src="mascote-sentados.png" alt="">
     </div>
   </div>
 
@@ -1713,6 +1723,18 @@ var SPOTIFY_SCOPES = "streaming user-read-email user-read-private user-modify-pl
   if (m === 11 || (m === 0 && dia <= 6)) {
     var ic = document.getElementById("login-icon");
     if (ic) ic.classList.add("natal");
+  }
+})();
+// Crianças de gorro de Natal ao redor do coração da tela inicial (1º/dez a 6/jan).
+// As imagens só são baixadas durante o Natal.
+(function() {
+  var d = new Date(), m = d.getMonth(), dia = d.getDate();
+  if (m === 11 || (m === 0 && dia <= 6)) {
+    var box = document.getElementById("coracao-natal");
+    if (!box) return;
+    document.getElementById("natal-menino").src = "natal-menino.webp";
+    document.getElementById("natal-menina").src = "natal-menina.webp";
+    box.classList.add("natal");
   }
 })();
 var session = null;
