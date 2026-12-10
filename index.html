@@ -138,13 +138,17 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .diario-salvo{font-size:0.7rem;color:var(--gray);margin-top:0.6rem;opacity:0;transition:opacity 0.3s;height:1rem}
 .diario-salvo.show{opacity:1}
 .coracao-natal{--hw:min(200px,62vw);position:relative;width:var(--hw);margin:1.2rem auto 0}
-.coracao-natal.natal{--hw:min(196px,calc((100vw - 3.5rem) / 1.75));margin-top:2.2rem}
+.coracao-natal.com-tema{--hw:min(196px,calc((100vw - 3.5rem) / 1.8));margin-top:2.2rem}
 .coracao-aro{filter:drop-shadow(0 0 3px rgba(231,76,60,0.95)) drop-shadow(0 0 9px rgba(231,76,60,0.45))}
 .diario-foto{position:relative;width:100%;aspect-ratio:170/153;cursor:pointer;background:var(--blk3);clip-path:url(#clip-coracao);-webkit-clip-path:url(#clip-coracao)}
 .natal-kid{display:none;position:absolute;pointer-events:none;z-index:3;height:auto;-webkit-user-drag:none;user-select:none}
-.coracao-natal.natal .natal-kid{display:block}
+.coracao-natal.com-tema .natal-kid{display:block}
 .natal-kid.menino{left:-37%;top:-9.5%;width:52%}
 .natal-kid.menina{left:85.7%;top:-9.5%;width:50%}
+.natal-base{display:none;position:absolute;pointer-events:none;z-index:3;height:auto;-webkit-user-drag:none;user-select:none}
+.coracao-natal[data-layout="base"] .natal-kid{display:none !important}
+.coracao-natal[data-layout="base"] .natal-base{display:block}
+.coracao-natal[data-layout="base"]{margin-bottom:calc(var(--hw) * 0.4)}
 .diario-foto-img{position:absolute;inset:0;background-size:cover;background-position:center;background-color:var(--blk3)}
 .diario-foto.empty::after{content:"+";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;color:rgba(255,255,255,0.3)}
 .destaque-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;max-height:50vh;overflow-y:auto;margin-bottom:0.5rem}
@@ -749,6 +753,7 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
         </div>
         <img class="natal-kid menino" id="natal-menino" alt="">
         <img class="natal-kid menina" id="natal-menina" alt="">
+        <img class="natal-base" id="natal-base" alt="">
       </div>
     </div>
 
@@ -1725,16 +1730,85 @@ var SPOTIFY_SCOPES = "streaming user-read-email user-read-private user-modify-pl
     if (ic) ic.classList.add("natal");
   }
 })();
-// Crianças de gorro de Natal ao redor do coração da tela inicial (1º/dez a 6/jan).
-// As imagens só são baixadas durante o Natal.
+// ===== TEMAS DA TELA INICIAL (enfeite ao redor do coração) =====
+// Cada tema tem uma janela de datas e um par de imagens (menino à esquerda, menina à direita).
+// O app escolhe sozinho pela data, e reavalia sempre que é aberto/volta pra tela (inclusive
+// na virada do dia). Datas móveis (Carnaval, Páscoa) são calculadas todo ano.
+// Prioridade: Akai Ito (dia 15) > Carnaval > Páscoa > Réveillon > Natal.
+// "imgs: null" = o tema ainda não tem imagem; "usa" aponta pra imagem de outro tema enquanto isso.
+// "pos" = [esquerda %, topo %, largura %] de cada imagem, em % da largura do coração.
+// layout "base": uma imagem única embaixo do coração (Akai Ito, com o fio ligando os dois).
+var TEMAS_HOME = {
+  akai:      { layout: "base", img: "akai-ito.webp", pos: [-37.5, 53.5, 175] },
+  carnaval:  { layout: "par", imgs: ["carnaval-menino.webp", "carnaval-menina.webp"], pos: { menino: [-40.0, -10.1, 55.0], menina: [85.2, -9.4, 52.3] } },
+  pascoa:    { layout: "par", imgs: ["pascoa-menino.webp", "pascoa-menina.webp"], pos: { menino: [-35.4, -10.1, 49.3], menina: [85.4, -9.8, 47.2] } },
+  reveillon: { layout: "par", imgs: ["reveillon-menino.webp", "reveillon-menina.webp"], pos: { menino: [-40.1, -10.3, 58.6], menina: [81.8, -4.6, 56.8] } },
+  natal:     { layout: "par", imgs: ["natal-menino.webp", "natal-menina.webp"], pos: { menino: [-37.0, -9.5, 52.0], menina: [85.7, -9.5, 50.0] } }
+};
+
+// Domingo de Páscoa (calendário gregoriano, algoritmo de Meeus/Jones/Butcher)
+function dataPascoa(ano) {
+  var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;
+  var d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  var g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  var m = Math.floor((a + 11 * h + 22 * l) / 451);
+  var mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(ano, mes - 1, dia);
+}
+
+function diasEntre(d1, d2) {
+  var u1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+  var u2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+  return Math.round((u1 - u2) / 86400000);
+}
+
+// Qual tema vale pra essa data (ou null)
+function temaDaData(hoje) {
+  var m = hoje.getMonth(), dia = hoje.getDate(), ano = hoje.getFullYear();
+  if (dia === 15) return "akai";
+  var pascoa = dataPascoa(ano);
+  var dp = diasEntre(hoje, pascoa);          // 0 = domingo de Páscoa
+  if (dp >= -51 && dp <= -46) return "carnaval";   // sexta antes do Carnaval até a quarta de cinzas
+  if (dp >= -2 && dp <= 1) return "pascoa";        // sexta-feira santa até a segunda depois
+  if ((m === 11 && dia >= 26) || (m === 0 && dia <= 6)) return "reveillon";
+  if (m === 11 && dia >= 1 && dia <= 25) return "natal";
+  return null;
+}
+
+var temaHomeAtual = "";
+function posicionarImagem(el, pos) {
+  el.style.left = pos[0] + "%"; el.style.top = pos[1] + "%"; el.style.width = pos[2] + "%";
+}
+function aplicarTemaHome() {
+  var box = document.getElementById("coracao-natal");
+  if (!box) return;
+  var tema = temaDaData(new Date());
+  if (tema === temaHomeAtual) return;
+  temaHomeAtual = tema || "";
+  var cfg = tema ? TEMAS_HOME[tema] : null;
+  if (!cfg) { box.classList.remove("com-tema"); box.removeAttribute("data-tema"); box.removeAttribute("data-layout"); return; }
+  // as imagens só são baixadas quando o tema está valendo
+  var men = document.getElementById("natal-menino"), mna = document.getElementById("natal-menina"), base = document.getElementById("natal-base");
+  if (cfg.layout === "base") {
+    base.src = cfg.img; posicionarImagem(base, cfg.pos);
+  } else {
+    men.src = cfg.imgs[0]; mna.src = cfg.imgs[1];
+    posicionarImagem(men, cfg.pos.menino); posicionarImagem(mna, cfg.pos.menina);
+  }
+  box.setAttribute("data-tema", tema);
+  box.setAttribute("data-layout", cfg.layout);
+  box.classList.add("com-tema");
+}
+aplicarTemaHome();
+document.addEventListener("visibilitychange", function() { if (!document.hidden) aplicarTemaHome(); });
+
+// Gorro de Papai Noel no coração do login: 1º de dezembro a 6 de janeiro
 (function() {
   var d = new Date(), m = d.getMonth(), dia = d.getDate();
   if (m === 11 || (m === 0 && dia <= 6)) {
-    var box = document.getElementById("coracao-natal");
-    if (!box) return;
-    document.getElementById("natal-menino").src = "natal-menino.webp";
-    document.getElementById("natal-menina").src = "natal-menina.webp";
-    box.classList.add("natal");
+    var ic = document.getElementById("login-icon");
+    if (ic) ic.classList.add("natal");
   }
 })();
 var session = null;
