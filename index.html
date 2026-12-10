@@ -234,7 +234,7 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .cards-row .hcard-label{display:none}
 .cards-row .hcard-title{font-size:0.78rem;line-height:1.2}
 .cards-row .hcard-count{font-size:0.68rem;margin-top:0.15rem}
-.atalhos{display:grid;grid-template-columns:repeat(5,1fr);gap:0.4rem;margin-top:0.75rem}
+.atalhos{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-top:0.75rem}
 .atalho{display:flex;flex-direction:column;align-items:center;gap:0.25rem;padding:0.6rem 0.2rem;background:var(--blk3);border:1px solid rgba(255,255,255,0.07);border-radius:14px;cursor:pointer;transition:all 0.2s}
 .atalho:active{transform:scale(0.95);border-color:rgba(192,57,43,0.4)}
 .atalho-ic{font-size:1.4rem;line-height:1}
@@ -540,9 +540,13 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .nv-btn:disabled{opacity:0.4;cursor:default}
 .jg-chat-badge{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--redl);border:1.5px solid var(--blk2);display:none}
 .jg-chat-badge.show{display:block}
-.jg-chat-painel{position:fixed;left:0;right:0;bottom:0;z-index:760;background:var(--blk2);border-top:1.5px solid rgba(192,57,43,0.35);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,0.5);max-height:78vh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform 0.3s ease}
-.jg-chat-painel.show{transform:translateY(0)}
-.jg-chat-hdr{display:flex;align-items:center;gap:0.6rem;padding:1rem 1.2rem;border-bottom:1px solid rgba(255,255,255,0.08)}
+.page-chat{position:fixed;inset:0;z-index:700;background:var(--blk);min-height:0;flex-direction:column}
+.page-chat.active{display:flex}
+body.em-chat .bnav,body.em-chat .sp-mini-player,body.em-chat .sp-mini-bolha,body.em-chat .fab-aniversario{display:none !important}
+.jg-chat-voltar{background:none;border:none;color:#fff;font-size:1.6rem;line-height:1;cursor:pointer;padding:0 0.3rem 0 0}
+.jg-chat-hdr{display:flex;align-items:center;gap:0.6rem;padding:1rem 1.2rem;padding-top:calc(1rem + env(safe-area-inset-top));border-bottom:1px solid rgba(255,255,255,0.08);background:var(--blk2)}
+.page-chat .jg-chat-lista{flex:1;min-height:0}
+.page-chat .jg-chat-composer{padding-bottom:calc(0.8rem + env(safe-area-inset-bottom));background:var(--blk2)}
 .jg-chat-hdr-titulo{font-size:0.85rem;color:#fff;font-weight:700}
 .jg-chat-hdr-sub{flex:1;font-size:0.72rem;color:#e6a81a;cursor:pointer}
 .jg-chat-fechar{background:rgba(255,255,255,0.08);border:none;color:#fff;width:30px;height:30px;min-width:30px;border-radius:50%;font-size:0.85rem;cursor:pointer}
@@ -805,6 +809,7 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
         </div>
       </div>
       <div class="atalhos">
+        <div class="atalho" onclick="jgChatTogglePainel()" style="position:relative"><div class="atalho-ic">💬</div><div class="atalho-nome">Conversa</div><span class="jg-chat-badge" id="jg-chat-badge"></span></div>
         <div class="atalho" onclick="abrirMenuJogos()"><div class="atalho-ic">🎮</div><div class="atalho-nome">Jogos</div></div>
         <div class="atalho" onclick="abrirArvore()"><div class="atalho-ic">🌳</div><div class="atalho-nome">Árvore</div></div>
         <div class="atalho" onclick="abrirPergunta()"><div class="atalho-ic">💬</div><div class="atalho-nome">Pergunta</div></div>
@@ -975,12 +980,11 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
   <button type="button" class="sp-mini-bolha" id="sp-mini-bolha" onclick="spMostrarPlayer()" aria-label="Mostrar player">🎵</button>
 
   <!-- CONVERSA (chat geral do app: texto + áudio, acessível de qualquer tela) -->
-  <button type="button" class="chat-fab" id="chat-fab" onclick="jgChatTogglePainel()" aria-label="Conversa">💬<span class="jg-chat-badge" id="jg-chat-badge"></span></button>
-  <div class="jg-chat-painel" id="jg-chat-painel">
+  <div class="page page-chat" id="page-chat">
     <div class="jg-chat-hdr">
+      <button type="button" class="jg-chat-voltar" onclick="jgChatFecharPainel()" aria-label="Voltar">‹</button>
       <div class="jg-chat-hdr-titulo">💬 Conversa</div>
       <div class="jg-chat-hdr-sub" id="jg-chat-quem-atual" onclick="abrirEscolhaPerfil(true)"></div>
-      <button class="jg-chat-fechar" onclick="jgChatFecharPainel()" aria-label="Fechar">✕</button>
     </div>
     <div class="jg-chat-lista" id="jg-chat-lista" onclick="jgChatCliqueLista(event)"></div>
     <div class="jg-chat-menu" id="jg-chat-menu"></div>
@@ -1948,6 +1952,7 @@ function goTo(page) {
   document.getElementById("page-" + page).classList.add("active");
   var nav = document.querySelector(".bitem[data-page=" + page + "]");
   if (nav) nav.classList.add("active");
+  document.body.classList.toggle("em-chat", page === "chat");
   window.scrollTo(0, 0);
 }
 
@@ -1961,6 +1966,7 @@ function paginaAtualAba() {
 }
 
 function trocarAbaSwipe(direcao) {
+  if (document.body.classList.contains("em-chat")) return;
   var idx = ORDEM_ABAS.indexOf(paginaAtualAba());
   if (idx === -1) return;
   var novoIdx = idx + direcao;
@@ -3173,23 +3179,23 @@ function jgChatAtualizarQuemLabel() {
   el.textContent = quem ? "Você: " + perfilNome(quem) + " (trocar)" : "Quem é você? →";
 }
 
+function jgChatAberto() {
+  var p = document.getElementById("page-chat");
+  return !!(p && p.classList.contains("active"));
+}
+
 function jgChatTogglePainel() {
   if (!jgChatQuemSou()) { abrirEscolhaPerfil(true); mostrarToast("Escolha seu perfil primeiro."); return; }
-  var painel = document.getElementById("jg-chat-painel");
-  var abrindo = !painel.classList.contains("show");
-  painel.classList.toggle("show", abrindo);
-  if (abrindo) {
-    jgChatAtualizarQuemLabel();
-    jgChatPoll(true);
-  }
+  goTo("chat");
+  jgChatAtualizarQuemLabel();
+  jgChatPoll(true);
 }
 
 function jgChatFecharPainel() {
-  var painel = document.getElementById("jg-chat-painel");
-  if (painel) painel.classList.remove("show");
   if (jgChatGravando) jgChatCancelarGravacao();
   jgChatFecharMenu();
   jgChatLimparContexto();
+  if (jgChatAberto()) goTo("home");
 }
 
 var jgChatUltimoIdRemoto = null;
@@ -3197,7 +3203,7 @@ var jgChatUltimoIdRemoto = null;
 // Consulta leve: só o id da última mensagem. A lista completa só é baixada quando tem
 // mensagem nova (ou quando o painel acabou de abrir / "forcar").
 function jgChatPoll(forcar) {
-  var painelAberto = document.getElementById("jg-chat-painel").classList.contains("show");
+  var painelAberto = jgChatAberto();
   var cabeca = forcar
     ? Promise.resolve(undefined)
     : api("/rest/v1/jogo_mensagens?select=id,atualizado_em&order=atualizado_em.desc&limit=1")
@@ -5045,7 +5051,7 @@ function iniciarPollingChatGlobal() {
   chatPollingTimer = setInterval(function() {
     if (document.hidden || !perfilAtual()) return;
     tick++;
-    var aberto = document.getElementById("jg-chat-painel").classList.contains("show");
+    var aberto = jgChatAberto();
     // painel aberto: a cada 5s; fechado: a cada ~25s (só pra acender a bolinha de "nova mensagem")
     if (aberto || tick % 5 === 0) jgChatPoll();
   }, 5000);
