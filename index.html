@@ -228,7 +228,21 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 .mdd-artista{font-size:0.78rem;color:rgba(255,255,255,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .home-cards{padding:1.5rem;position:relative}
 .home-cards h3{font-family:"Playfair Display",serif;font-size:1.2rem;margin-bottom:1rem;color:rgba(255,255,255,0.8)}
-.cards-row{display:grid;grid-template-columns:repeat(2,1fr);gap:0.75rem}
+.cards-row{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem}
+.cards-row .hcard{padding:0.8rem 0.4rem;text-align:center}
+.cards-row .hcard-icon{font-size:1.5rem;margin-bottom:0.25rem}
+.cards-row .hcard-label{display:none}
+.cards-row .hcard-title{font-size:0.78rem;line-height:1.2}
+.cards-row .hcard-count{font-size:0.68rem;margin-top:0.15rem}
+.atalhos{display:grid;grid-template-columns:repeat(5,1fr);gap:0.4rem;margin-top:0.75rem}
+.atalho{display:flex;flex-direction:column;align-items:center;gap:0.25rem;padding:0.6rem 0.2rem;background:var(--blk3);border:1px solid rgba(255,255,255,0.07);border-radius:14px;cursor:pointer;transition:all 0.2s}
+.atalho:active{transform:scale(0.95);border-color:rgba(192,57,43,0.4)}
+.atalho-ic{font-size:1.4rem;line-height:1}
+.atalho-nome{font-size:0.65rem;color:rgba(255,255,255,0.75);letter-spacing:0.3px}
+.jogos-lista{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin:0.5rem 0 1rem}
+.jogo-op{background:var(--blk3);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:1rem 0.5rem;text-align:center;cursor:pointer;color:#fff;font-family:"Playfair Display",serif;font-size:0.9rem}
+.jogo-op:active{transform:scale(0.96);border-color:rgba(192,57,43,0.4)}
+.jogo-op span{display:block;font-size:1.8rem;margin-bottom:0.3rem}
 .hcard{background:var(--blk3);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:1.2rem;cursor:pointer;transition:all 0.2s}
 .hcard:active{transform:scale(0.97);border-color:rgba(192,57,43,0.4)}
 .hcard-icon{font-size:1.8rem;margin-bottom:0.5rem}
@@ -770,7 +784,6 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
     </div>
 
     <div class="home-cards">
-      <h3>Explore o nosso espaço</h3>
       <div class="cards-row">
         <div class="hcard" onclick="goTo('galeria')">
           <div class="hcard-icon">📸</div>
@@ -790,66 +803,18 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
           <div class="hcard-title">Nossa Lista</div>
           <div class="hcard-count" id="count-desejos">0 itens</div>
         </div>
-        <div class="hcard" onclick="abrirJogo()">
-          <div class="hcard-icon">🎮</div>
-          <div class="hcard-label">Jogo</div>
-          <div class="hcard-title">Pontos e Caixas</div>
-          <div class="hcard-count">Jogar a dois</div>
-        </div>
-        <div class="hcard" onclick="abrirDama()">
-          <div class="hcard-icon">⚫</div>
-          <div class="hcard-label">Jogo</div>
-          <div class="hcard-title">Dama</div>
-          <div class="hcard-count">Jogar a dois</div>
-        </div>
-        <div class="hcard" onclick="abrirXadrez()">
-          <div class="hcard-icon">♟️</div>
-          <div class="hcard-label">Jogo</div>
-          <div class="hcard-title">Xadrez</div>
-          <div class="hcard-count">Jogar a dois</div>
-        </div>
-        <div class="hcard" onclick="abrirNaval()">
-          <div class="hcard-icon">🚢</div>
-          <div class="hcard-label">Jogo</div>
-          <div class="hcard-title">Batalha Naval</div>
-          <div class="hcard-count">Jogar a dois</div>
-        </div>
       </div>
-      <div class="hcard-arvore" onclick="abrirArvore()">
-        <div class="hcard-arvore-icon">🌳</div>
-        <div class="hcard-arvore-info">
-          <div class="hcard-arvore-title">Nossa Árvore</div>
-          <div class="hcard-arvore-sub" id="arvore-home-sub">Vendo como ela está...</div>
-        </div>
-        <div class="hcard-arvore-arrow">›</div>
+      <div class="atalhos">
+        <div class="atalho" onclick="abrirMenuJogos()"><div class="atalho-ic">🎮</div><div class="atalho-nome">Jogos</div></div>
+        <div class="atalho" onclick="abrirArvore()"><div class="atalho-ic">🌳</div><div class="atalho-nome">Árvore</div></div>
+        <div class="atalho" onclick="abrirPergunta()"><div class="atalho-ic">💬</div><div class="atalho-nome">Pergunta</div></div>
+        <div class="atalho" onclick="window.open('https://joelcordeiro98.github.io/Quiz-namorados/quiz-namorados-1.html?portal=true','_blank')"><div class="atalho-ic">❤️</div><div class="atalho-nome">Quiz</div></div>
+        <div class="atalho" onclick="window.open('https://joelcordeiro98.github.io/leitura-app/','_blank')"><div class="atalho-ic">📖</div><div class="atalho-nome">Leitura</div></div>
       </div>
-      <div class="hcard-pergunta" onclick="abrirPergunta()">
-        <div class="hcard-pergunta-icon">💬</div>
-        <div class="hcard-pergunta-info">
-          <div class="hcard-pergunta-title">Pergunta do Dia</div>
-          <div class="hcard-pergunta-sub">Toque pra perguntar ou responder</div>
-        </div>
-        <div class="hcard-pergunta-arrow">›</div>
-      </div>
+      <div class="atalho-sub" id="arvore-home-sub" style="display:none"></div>
       <div class="hcard-novidades" id="hcard-novidades" style="display:none">
         <div class="novidades-titulo">📰 Novidades</div>
         <div class="novidades-lista" id="novidades-lista"></div>
-      </div>
-      <div class="hcard-mini" onclick="window.open('https://joelcordeiro98.github.io/Quiz-namorados/quiz-namorados-1.html?portal=true','_blank')">
-        <div class="hcard-mini-icon">❤️</div>
-        <div class="hcard-mini-info">
-          <div class="hcard-mini-title">Quiz do Amor</div>
-          <div class="hcard-mini-sub">Jogar agora</div>
-        </div>
-        <div class="hcard-mini-arrow">›</div>
-      </div>
-      <div class="hcard-mini" onclick="window.open('https://joelcordeiro98.github.io/leitura-app/','_blank')">
-        <div class="hcard-mini-icon">📖</div>
-        <div class="hcard-mini-info">
-          <div class="hcard-mini-title">Leitura</div>
-          <div class="hcard-mini-sub">Abrir app de leitura</div>
-        </div>
-        <div class="hcard-mini-arrow">›</div>
       </div>
     </div>
   </div>
@@ -1054,6 +1019,20 @@ body{font-family:"Lato",sans-serif;background:var(--blk);color:#fff;min-height:1
 </div>
 
 <!-- MODAL NOTIFICAÇÕES -->
+<div class="modal-overlay" id="modal-jogos" onclick="fecharModal('modal-jogos')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🎮 Jogos a dois</div>
+    <div class="jogos-lista">
+      <button type="button" class="jogo-op" onclick="fecharModal('modal-jogos');abrirJogo()"><span>🎮</span>Pontos e Caixas</button>
+      <button type="button" class="jogo-op" onclick="fecharModal('modal-jogos');abrirDama()"><span>⚫</span>Dama</button>
+      <button type="button" class="jogo-op" onclick="fecharModal('modal-jogos');abrirXadrez()"><span>♟️</span>Xadrez</button>
+      <button type="button" class="jogo-op" onclick="fecharModal('modal-jogos');abrirNaval()"><span>🚢</span>Batalha Naval</button>
+    </div>
+    <div class="modal-btns"><button class="btn-cancel" onclick="fecharModal('modal-jogos')">Fechar</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-notif" onclick="fecharModal('modal-notif')">
   <div class="modal-box" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
@@ -8102,6 +8081,7 @@ function abrirModalTexto() {
   document.getElementById("modal-texto").classList.add("show");
 }
 function abrirModalDesejo() { document.getElementById("modal-desejo").classList.add("show"); }
+function abrirMenuJogos() { document.getElementById("modal-jogos").classList.add("show"); }
 function fecharModal(id) { document.getElementById(id).classList.remove("show"); }
 
 // ===== UTILS =====
